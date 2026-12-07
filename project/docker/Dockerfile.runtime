@@ -1,0 +1,22 @@
+# Build after committing the completed detached builder as bolt-course:built.
+ARG BUILD_IMAGE=bolt-course:built
+FROM ${BUILD_IMAGE} AS prepared
+FROM ubuntu:24.04 AS runtime
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    binutils ca-certificates clang lld python3 time libxml2 libedit2 liblzma5 libzstd1 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=prepared /opt/bolt/ /opt/bolt/
+COPY --from=prepared /opt/bolt-baseline/ /opt/bolt-baseline/
+RUN mkdir -p /opt/bolt-baseline/lib \
+    && cp /opt/bolt/lib/libbolt_rt*.a /opt/bolt-baseline/lib/
+ENV PATH="/opt/bolt/bin:$PATH"
+WORKDIR /project
+COPY workloads/ workloads/
+COPY scripts/ scripts/
+COPY docs/ docs/
+COPY patches/ patches/
+COPY README.md README.md
+COPY --from=prepared /src/llvm-project/bolt/test/link_fdata.py third_party/llvm-project/bolt/test/link_fdata.py
+RUN python3 scripts/test-alignment.py --tools /opt/bolt/bin \
+    --baseline /opt/bolt-baseline/bin/llvm-bolt --output /tmp/build-validation
+CMD ["python3", "scripts/test-alignment.py", "--tools", "/opt/bolt/bin", "--baseline", "/opt/bolt-baseline/bin/llvm-bolt", "--output", "/project/results/correctness"]

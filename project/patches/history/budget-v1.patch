@@ -1,0 +1,177 @@
+diff --git a/bolt/include/bolt/Passes/Aligner.h b/bolt/include/bolt/Passes/Aligner.h
+index eb077182c9..df05c00b1f 100644
+--- a/bolt/include/bolt/Passes/Aligner.h
++++ b/bolt/include/bolt/Passes/Aligner.h
+@@ -29,6 +29,9 @@ private:
+ 
+   /// Stats: execution count of blocks that were aligned.
+   std::atomic<uint64_t> AlignedBlocksCount{0};
++  std::atomic<uint64_t> BudgetCandidates{0};
++  std::atomic<uint64_t> BudgetSelected{0};
++  std::atomic<uint64_t> BudgetReservedBytes{0};
+ 
+   /// Assign alignment to basic blocks based on profile.
+   void alignBlocks(BinaryFunction &Function, const MCCodeEmitter *Emitter);
+diff --git a/bolt/lib/Passes/Aligner.cpp b/bolt/lib/Passes/Aligner.cpp
+index 798148491a..9e2dc022c0 100644
+--- a/bolt/lib/Passes/Aligner.cpp
++++ b/bolt/lib/Passes/Aligner.cpp
+@@ -12,11 +12,21 @@
+ 
+ #include "bolt/Passes/Aligner.h"
+ #include "bolt/Core/ParallelUtilities.h"
++#include "bolt/Utils/CommandLineOpts.h"
+ 
+ #define DEBUG_TYPE "bolt-aligner"
+ 
+ using namespace llvm;
+ 
++namespace opts {
++static cl::opt<unsigned> AlignBlocksBudgetPercent(
++    "align-blocks-budget-percent",
++    cl::desc("limit newly requested block padding to this percentage of "
++             "function code bytes; rank hot targets by taken entries per "
++             "reserved byte (0 preserves the existing alignment policy)"),
++    cl::init(0), cl::cat(BoltOptCategory));
++}
++
+ namespace llvm {
+ namespace bolt {
+ 
+@@ -73,6 +83,17 @@ void AlignerPass::alignBlocks(BinaryFunction &Function,
+ 
+   const uint64_t FuncCount =
+       std::max<uint64_t>(1, Function.getKnownExecutionCount());
++  struct Candidate {
++    BinaryBasicBlock *BB;
++    uint64_t MaxBytes;
++    long double Priority;
++  };
++  SmallVector<Candidate, 16> Candidates;
++  uint64_t FunctionSize = 0;
++  if (opts::AlignBlocksBudgetPercent)
++    for (const BinaryBasicBlock *BB : Function.getLayout().blocks())
++      if (!BB->isSplit())
++        FunctionSize += BC.computeCodeSize(BB->begin(), BB->end(), Emitter);
+   BinaryBasicBlock *PrevBB = nullptr;
+   for (BinaryBasicBlock *BB : Function.getLayout().blocks()) {
+     uint64_t Count = BB->getKnownExecutionCount();
+@@ -99,6 +120,18 @@ void AlignerPass::alignBlocks(BinaryFunction &Function,
+     if (BC.AlignBlocksMinSize && BlockSize < BC.AlignBlocksMinSize)
+       continue;
+ 
++    if (opts::AlignBlocksBudgetPercent) {
++      // Preserve existing alignment requirements and avoid spending hot-code
++      // budget on cold fragments or blocks without an incremental request.
++      if (!BytesToUse || BB->isSplit() || BB->getAlignment() > 1)
++        continue;
++      const uint64_t TakenEntries = Count > FTCount ? Count - FTCount : 0;
++      Candidates.push_back(
++          {BB, BytesToUse,
++           static_cast<long double>(TakenEntries) / BytesToUse});
++      continue;
++    }
++
+     BB->setAlignment(BC.BlockAlignment);
+     BB->setAlignmentMaxBytes(BytesToUse);
+ 
+@@ -109,9 +142,38 @@ void AlignerPass::alignBlocks(BinaryFunction &Function,
+       AlignedBlocksCount += BB->getKnownExecutionCount();
+     );
+   }
++
++  if (!opts::AlignBlocksBudgetPercent)
++    return;
++
++  // Reserve the worst-case padding rather than predicting final addresses.
++  // Stable ties retain layout order, including across parallel schedules.
++  llvm::stable_sort(Candidates, [](const Candidate &A, const Candidate &B) {
++    return A.Priority > B.Priority;
++  });
++  uint64_t Remaining = FunctionSize / 100 * opts::AlignBlocksBudgetPercent +
++                       FunctionSize % 100 * opts::AlignBlocksBudgetPercent / 100;
++  BudgetCandidates.fetch_add(Candidates.size(), std::memory_order_relaxed);
++  for (const Candidate &C : Candidates) {
++    if (C.MaxBytes > Remaining)
++      continue;
++    C.BB->setAlignment(BC.BlockAlignment);
++    C.BB->setAlignmentMaxBytes(C.MaxBytes);
++    Remaining -= C.MaxBytes;
++    BudgetSelected.fetch_add(1, std::memory_order_relaxed);
++    BudgetReservedBytes.fetch_add(C.MaxBytes, std::memory_order_relaxed);
++  }
+ }
+ 
+ Error AlignerPass::runOnFunctions(BinaryContext &BC) {
++  if (opts::AlignBlocksBudgetPercent > 100)
++    return createFatalBOLTError(
++        "--align-blocks-budget-percent must be 0..100");
++  if (opts::AlignBlocksBudgetPercent &&
++      (!BC.AlignBlocks || BC.PreserveBlocksAlignment))
++    return createFatalBOLTError(
++        "--align-blocks-budget-percent requires --align-blocks and is "
++        "incompatible with --preserve-blocks-alignment");
+   if (!BC.HasRelocations)
+     return Error::success();
+ 
+@@ -155,6 +217,11 @@ Error AlignerPass::runOnFunctions(BinaryContext &BC) {
+       BC, ParallelUtilities::SchedulingPolicy::SP_TRIVIAL, WorkFun,
+       ParallelUtilities::PredicateTy(nullptr), "AlignerPass");
+ 
++  if (opts::AlignBlocksBudgetPercent)
++    BC.outs() << "BOLT-INFO: budgeted alignment candidates=" << BudgetCandidates
++              << " selected=" << BudgetSelected
++              << " reserved-bytes=" << BudgetReservedBytes << '\n';
++
+   LLVM_DEBUG(
+     dbgs() << "BOLT-DEBUG: max bytes per basic block alignment distribution:\n";
+     for (unsigned I = 1; I < AlignHistogram.size(); ++I)
+diff --git a/bolt/test/X86/align-blocks-budget.s b/bolt/test/X86/align-blocks-budget.s
+new file mode 100644
+index 0000000000..0538c8b405
+--- /dev/null
++++ b/bolt/test/X86/align-blocks-budget.s
+@@ -0,0 +1,43 @@
++# REQUIRES: system-linux
++# RUN: llvm-mc -filetype=obj -triple=x86_64-linux %s -o %t.o
++# RUN: ld.lld %t.o -o %t.exe -q
++# RUN: link_fdata %s %t.o %t.fdata
++# RUN: llvm-bolt %t.exe --data %t.fdata --align-blocks --lite=0 \
++# RUN:   --align-blocks-budget-percent=1 -o %t.small | FileCheck %s --check-prefix=SMALL
++# RUN: llvm-bolt %t.exe --data %t.fdata --align-blocks --lite=0 \
++# RUN:   --align-blocks-budget-percent=100 -o %t.large | FileCheck %s --check-prefix=LARGE
++# RUN: not llvm-bolt %t.exe --align-blocks-budget-percent=101 -o %t.bad 2>&1 \
++# RUN:   | FileCheck %s --check-prefix=INVALID
++# RUN: not llvm-bolt %t.exe --align-blocks-budget-percent=10 -o %t.bad 2>&1 \
++# RUN:   | FileCheck %s --check-prefix=MISSING
++# SMALL: budgeted alignment candidates=2 selected=0 reserved-bytes=0
++# LARGE: budgeted alignment candidates=2 selected=2 reserved-bytes=7
++# INVALID: --align-blocks-budget-percent must be 0..100
++# MISSING: --align-blocks-budget-percent requires --align-blocks
++# FDATA: 0 [unknown] 0 1 hot_loop 0 0 1
++# FDATA: 1 hot_loop #loop_branch# 1 hot_loop #loop_body# 0 999
++# FDATA: 1 hot_loop #loop_branch# 1 hot_loop #loop_exit# 0 1
++.text
++.globl _start
++.type _start,@function
++_start:
++  call hot_loop
++  mov %eax, %edi
++  mov $60, %eax
++  syscall
++.size _start, .-_start
++.globl hot_loop
++.type hot_loop,@function
++hot_loop:
++  mov $1000, %ecx
++  xor %eax, %eax
++loop_body:
++  add $1, %eax
++  dec %ecx
++loop_branch:
++  jnz loop_body
++loop_exit:
++  sub $1000, %eax
++  ret
++.size hot_loop, .-hot_loop
++.section .note.GNU-stack,"",@progbits

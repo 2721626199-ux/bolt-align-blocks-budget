@@ -1,0 +1,9 @@
+FROM bolt-course:prototype
+COPY scripts/ /project/scripts/
+COPY docs/ /project/docs/
+COPY patches/ /project/patches/
+COPY README.md /project/README.md
+COPY prepared/ /project/prepared/
+COPY evidence/ /project/evidence/
+RUN python3 scripts/submission-smoke.py
+CMD ["python3", "scripts/submission-smoke.py"]

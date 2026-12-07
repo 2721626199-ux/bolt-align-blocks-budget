@@ -1,0 +1,13 @@
+# 本地产物
+.DS_Store
+__pycache__/
+*.pyc
+
+# 构建与实验输出（可重建）
+project/build/
+project/results/
+results/
+
+# Release 附件，不进版本库
+docker-image.tar.gz
+sources-and-evidence.zip

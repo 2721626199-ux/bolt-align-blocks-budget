@@ -1,0 +1,6 @@
+third_party
+build
+.venv
+.git
+results
+notes

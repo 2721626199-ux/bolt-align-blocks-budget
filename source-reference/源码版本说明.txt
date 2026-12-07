@@ -1,0 +1,4 @@
+上游基线commit：249c0fc18a453e69d8e016e1283377a7c4847074
+新增的align-blocks-budget.s在上游基线中不存在。
+这里提供关键源码全文件，方便离线审阅；完整改动以project/patches/bolt-optimization.patch为准。
+完整LLVM源码仓库和编译缓存未重复打包；工程Dockerfile保留固定commit的获取与构建流程，Docker镜像内包含实际Linux工具。
