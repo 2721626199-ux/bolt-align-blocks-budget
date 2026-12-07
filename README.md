@@ -7,12 +7,10 @@
 | 内容 | 位置 | 说明 |
 |---|---|---|
 | 设计文档 | [`design-report.docx`](design-report.docx) | 唯一正式报告，含问题、设计、实现、实验与局限 |
-| 设计文档纯文本 | [`design-report_纯文本.txt`](design-report_纯文本.txt) | 由报告导出，便于检索与 diff |
 | 源码补丁 | [`bolt-optimization.patch`](bolt-optimization.patch) | 基于固定 commit 的正式补丁 |
 | Docker 镜像 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `docker-image.tar.gz`，273 MB，linux/amd64 |
 | 源码与证据包 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `sources-and-evidence.zip`，14.7 MB，含构建工程、负载、profile、原始计时与三项补充实验数据 |
-| 校验清单 | [`SHA256SUMS`](SHA256SUMS) | 上表 5 项的 SHA256 |
-| 交付说明 | [`README_提交说明.txt`](README_提交说明.txt) | 教师要求的三项交付与导入步骤 |
+| 校验清单 | [`SHA256SUMS`](SHA256SUMS) | 补丁、报告与两个 Release 附件的 SHA256 |
 
 镜像和证据包体积超出仓库常规托管范围，放在 Release 附件中，与仓库同一页面。
 
@@ -59,11 +57,9 @@ docker run --rm --platform linux/amd64 -v "$PWD/results:/project/results" \
 ```
 .
 ├── README.md                  本文件
-├── README_提交说明.txt         交付说明与导入步骤
 ├── design-report.docx         正式设计报告
-├── design-report_纯文本.txt     报告纯文本版
 ├── bolt-optimization.patch    正式补丁
-├── SHA256SUMS                 五项交付物的校验值
+├── SHA256SUMS                 报告、补丁与两个附件的校验值
 ├── project/                   构建工程：Dockerfile、脚本、负载、文档、补丁
 └── source-reference/          上游原版与修改版关键源码对照
 ```
