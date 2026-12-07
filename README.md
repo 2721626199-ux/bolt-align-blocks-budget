@@ -6,7 +6,7 @@
 
 | 内容 | 位置 | 说明 |
 |---|---|---|
-| 设计文档 | [`design-report.docx`](design-report.docx) | 唯一正式报告，含问题、设计、实现、实验与局限 |
+| 设计文档 | [`设计文档.docx`](设计文档.docx) | 唯一正式报告，含问题、设计、实现、实验与局限 |
 | 源码补丁 | [`bolt-optimization.patch`](bolt-optimization.patch) | 基于固定 commit 的正式补丁 |
 | Docker 镜像 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `docker-image.tar.gz`，273 MB，linux/amd64 |
 | 源码与证据包 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `sources-and-evidence.zip`，14.7 MB，含构建工程、负载、profile、原始计时与三项补充实验数据 |
@@ -57,7 +57,7 @@ docker run --rm --platform linux/amd64 -v "$PWD/results:/project/results" \
 ```
 .
 ├── README.md                  本文件
-├── design-report.docx         正式设计报告
+├── 设计文档.docx              正式设计报告
 ├── bolt-optimization.patch    正式补丁
 ├── SHA256SUMS                 报告、补丁与两个附件的校验值
 ├── project/                   构建工程：Dockerfile、脚本、负载、文档、补丁

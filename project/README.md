@@ -93,7 +93,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/work:ro" -v "$PWD/results:/resu
 
 - `patches/bolt-optimization.patch`：已测正式补丁。
 - `../../05_Docker镜像/docker-image.tar.gz`：可直接导入的镜像。
-- `../../02_设计文档/design-report.docx`：唯一正式设计报告。
+- `../../02_设计文档/design-report.docx`：唯一正式设计报告（本仓库根目录的文件名为 `设计文档.docx`，内容相同）。
 - `../../04_已测程序与实验数据`：程序、profile、原始计时和验证证据。
 - `../../01_作业题目`、`../../06_教师课堂材料`：题目与教师资料。
 - 评测目录顶层的`SHA256SUMS`：当前全部文件校验清单。
