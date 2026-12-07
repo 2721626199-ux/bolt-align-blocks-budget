@@ -9,8 +9,8 @@
 | 设计文档 | [`design-report.docx`](design-report.docx) | 唯一正式报告，含问题、设计、实现、实验与局限 |
 | 设计文档纯文本 | [`design-report_纯文本.txt`](design-report_纯文本.txt) | 由报告导出，便于检索与 diff |
 | 源码补丁 | [`bolt-optimization.patch`](bolt-optimization.patch) | 基于固定 commit 的正式补丁 |
-| Docker 镜像 | [Releases v1.0.0](../../releases/tag/v1.0.0) | `docker-image.tar.gz`，273 MB，linux/amd64 |
-| 源码与证据包 | [Releases v1.0.0](../../releases/tag/v1.0.0) | `sources-and-evidence.zip`，14.7 MB，含构建工程、负载、profile、原始计时与三项补充实验数据 |
+| Docker 镜像 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `docker-image.tar.gz`，273 MB，linux/amd64 |
+| 源码与证据包 | [Releases v1.0.0](https://github.com/2721626199-ux/bolt-align-blocks-budget/releases/tag/v1.0.0) | `sources-and-evidence.zip`，14.7 MB，含构建工程、负载、profile、原始计时与三项补充实验数据 |
 | 校验清单 | [`SHA256SUMS`](SHA256SUMS) | 上表 5 项的 SHA256 |
 | 交付说明 | [`README_提交说明.txt`](README_提交说明.txt) | 教师要求的三项交付与导入步骤 |
 
