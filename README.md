@@ -14,6 +14,8 @@
 
 镜像和证据包体积超出仓库常规托管范围，放在 Release 附件中，与仓库同一页面。
 
+镜像构建于 2026-11-24：内置的 `/project/docs` 与 `/project/README.md` 是构建时快照，早于 2026-12-06 的三项补充实验，且沿用 `design-report.docx` 旧文件名。镜像内工具与已测二进制仍为正式版本；最新结论、数据与命名以本仓库的 [`设计文档.docx`](设计文档.docx) 和 `sources-and-evidence.zip` 为准。
+
 ## 快速验证
 
 ```sh
